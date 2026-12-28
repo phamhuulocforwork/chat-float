@@ -13,11 +13,22 @@ export const POPUP_HOST_ALLOWLIST = [
 
 const ACCEPTED_PROTOCOLS = ['magnet:'] as const
 
-function hasPopupTarget(target?: string): boolean {
-  if (!target) return false
+function getEffectiveTarget(target?: string): string {
+  if (target) return target
 
-  const base = target.toLowerCase()
-  if (!base || base === '_self' || base === '_top') return false
+  for (const base of document.querySelectorAll('base')) {
+    if (base.target) return base.target
+  }
+
+  return ''
+}
+
+function hasPopupTarget(target?: string): boolean {
+  const effective = getEffectiveTarget(target)
+  if (!effective) return false
+
+  const base = effective.toLowerCase()
+  if (base === '_self' || base === '_top') return false
 
   if (typeof window[base as keyof Window] === 'object') return false
 

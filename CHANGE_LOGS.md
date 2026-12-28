@@ -1,5 +1,18 @@
 # Release Notes / Change Log
 
+## Version: v1.0.3
+
+**Release Date:** 2026-12-28
+
+---
+
+## Bug Fixes
+
+* Popup blocker now respects the document `<base target>` when links or elements have no explicit `target`, covering `base target="_blank"`, iframe `base target="_parent"`, synthetic `MouseEvent`/`createEvent('MouseEvents')` clicks, and `anchor.click()`
+* Popup blocker now silently cancels fallback page redirects for 2 seconds after a popup is blocked (delayed, instant, and same-origin), using the Navigation API with a `beforeunload` fallback
+
+---
+
 ## Version: v1.0.2
 
 **Release Date:** 2026-09-15

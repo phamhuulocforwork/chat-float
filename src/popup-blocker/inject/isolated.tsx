@@ -26,6 +26,64 @@ import BlockedPopupApp from '../ui/BlockedPopupApp'
 
 let policyOptions: PolicyOptions = {}
 
+const REDIRECT_BLOCK_TIMEOUT_MS = 2000
+let redirectTimeoutId: number | null = null
+
+interface NavigationApi {
+  addEventListener(
+    type: string,
+    listener: (event: Event) => void,
+    options?: boolean | AddEventListenerOptions
+  ): void
+  removeEventListener(
+    type: string,
+    listener: (event: Event) => void,
+    options?: boolean | EventListenerOptions
+  ): void
+}
+
+function getNavigationApi(): NavigationApi | undefined {
+  return (window as unknown as { navigation?: NavigationApi }).navigation
+}
+
+function beforeUnloadBlocker(event: BeforeUnloadEvent) {
+  event.preventDefault()
+  event.returnValue = 'false'
+}
+
+function onNavigate(event: Event) {
+  if (!event.cancelable) return
+  if ((event as Event & { userInitiated?: boolean }).userInitiated) return
+  event.preventDefault()
+}
+
+function releaseRedirectBlock() {
+  getNavigationApi()?.removeEventListener('navigate', onNavigate)
+  window.removeEventListener('beforeunload', beforeUnloadBlocker, true)
+  if (redirectTimeoutId !== null) {
+    window.clearTimeout(redirectTimeoutId)
+    redirectTimeoutId = null
+  }
+}
+
+function blockRedirectsTemporarily() {
+  if (window.top !== window) return
+
+  const navigation = getNavigationApi()
+  if (navigation) {
+    navigation.addEventListener('navigate', onNavigate)
+  } else {
+    window.addEventListener('beforeunload', beforeUnloadBlocker, true)
+  }
+  if (redirectTimeoutId !== null) {
+    window.clearTimeout(redirectTimeoutId)
+  }
+  redirectTimeoutId = window.setTimeout(
+    releaseRedirectBlock,
+    REDIRECT_BLOCK_TIMEOUT_MS
+  )
+}
+
 function toPolicyOptions(settings?: OverlaySettings): PolicyOptions {
   return {
     useBlacklist: Boolean(settings?.usePopupBlacklist),
@@ -92,6 +150,7 @@ function initPolicyBridge(port: HTMLElement) {
     port.setAttribute('block', String(result.block))
 
     if (result.block) {
+      blockRedirectsTemporarily()
       if (result.sameContext && request.args) {
         setWindowOpenArgs(result.id, request.args)
       }
@@ -181,6 +240,12 @@ function initRuntimeMessages(port: HTMLElement) {
       return true
     }
 
+    if (request.cmd === 'release-beforeunload') {
+      releaseRedirectBlock()
+      sendResponse(true)
+      return true
+    }
+
     return undefined
   }
 
@@ -213,6 +278,7 @@ export default function initial() {
   const cleanupEnabled = initEnabledState(port)
 
   return () => {
+    releaseRedirectBlock()
     cleanupPolicy()
     cleanupUi()
     cleanupMessages()

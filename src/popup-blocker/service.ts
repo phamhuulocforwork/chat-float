@@ -151,6 +151,7 @@ export function handlePopupBlockerMessage(
     sender.tab?.id &&
     sender.tab.index !== undefined
   ) {
+    const tabId = sender.tab.id
     const url = String(request.url ?? '')
     if (
       url.startsWith('http') ||
@@ -158,7 +159,12 @@ export function handlePopupBlockerMessage(
       url === 'about:blank'
     ) {
       if (cmd === 'popup-redirect') {
-        void chrome.tabs.update(sender.tab.id, { url })
+        void chrome.tabs
+          .sendMessage(tabId, { cmd: 'release-beforeunload' })
+          .catch(() => {})
+          .finally(() => {
+            void chrome.tabs.update(tabId, { url })
+          })
       } else {
         void chrome.tabs.create({
           url,
